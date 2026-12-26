@@ -1,0 +1,42 @@
+<div id="food-candidates">
+  <% @food_categories.each do |category| %>
+    <section id="candidates-<%= category.fetch('id') %>" class="section candidate-category" data-dining-panel aria-labelledby="tab-<%= category.fetch('id') %>">
+      <h3 id="candidates-<%= category.fetch('id') %>-title"><%= category.fetch('name') %></h3>
+      <p><%= category.fetch('intro') %></p>
+      <div class="candidate-decision">
+        <p class="kicker">まず決めること</p>
+        <p><strong><%= category.fetch('decision') %></strong></p>
+        <p><%= category.fetch('firstCheck') %></p>
+      </div>
+      <details class="candidate-checklist">
+        <summary>依頼前のチェックリスト</summary>
+        <ul><% category.fetch('checks').each do |check| %><li><%= check %></li><% end %></ul>
+      </details>
+      <% providers = @food_candidates.select { |candidate| candidate.category == category.fetch('id') && !candidate.consultation? } %>
+      <% consultations = @food_candidates.select { |candidate| candidate.category == category.fetch('id') && candidate.consultation? } %>
+      <p class="source">事業者・会場 <%= providers.size %>件<% if consultations.any? %> ／ 相談窓口 <%= consultations.size %>件（別枠）<% end %>。市外の拠点・配送範囲の制限は各候補に記載しています。</p>
+      <nav class="candidate-links" aria-label="<%= category.fetch('name') %>の候補一覧">
+        <% providers.each do |candidate| %><a href="#candidate-<%= candidate.id %>"><%= candidate.name %></a><% end %>
+      </nav>
+      <div class="candidate-grid">
+        <% providers.each do |candidate| %><%= render 'food_candidate', candidate: candidate %><% end %>
+      </div>
+      <% if consultations.any? %>
+        <h4>事業者探しの相談窓口</h4>
+        <p class="source">以下は個別のキッチンカー事業者ではなく、紹介・手配について相談する窓口です。上の候補件数には含めていません。</p>
+        <div class="candidate-grid">
+          <% consultations.each do |candidate| %><%= render 'food_candidate', candidate: candidate %><% end %>
+        </div>
+      <% end %>
+      <% if category.fetch('id') == 'party' %>
+        <p class="source">ホテル宴会場などは、既存の<a href="#dining">飲食店・宴会場一覧</a>でも比較できます。掲載人数は各施設・部屋の条件をご確認ください。</p>
+      <% end %>
+    </section>
+  <% end %>
+  <section id="contribute-candidates" class="section candidate-contribute" aria-labelledby="contribute-candidates-title">
+    <h3 id="contribute-candidates-title">候補を情報提供する</h3>
+    <p>候補名、種類、公開されている出典URL、確認日、分かる条件・未確認の条件をお寄せください。既存候補の訂正も歓迎します。</p>
+    <p><a href="https://github.com/O6lvl4/ruby-kaigi-kaigi-2027-lab/issues/new?template=food-candidate.yml">GitHubで候補・訂正を提案する ↗</a> · <a href="https://github.com/O6lvl4/ruby-kaigi-kaigi-2027-lab/issues">集まった情報を見る ↗</a></p>
+    <p class="note">GitHubアカウントが必要です。投稿は公開され、確認・編集後にサイトへ反映します。このページ内での直接投稿・即時反映はありません。個人の連絡先、非公開の見積書・会議内容は書き込まないでください。</p>
+  </section>
+</div>

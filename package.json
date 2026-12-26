@@ -1,0 +1,23 @@
+{
+  "name": "rubykaigikaigi-2027-nautra",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "image": "node scripts/build-image.mjs",
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node tests/browser.mjs"
+  },
+  "dependencies": {
+    "leaflet": "1.9.4"
+  },
+  "devDependencies": {
+    "playwright": "1.64.0",
+    "vite": "6.4.4"
+  },
+  "engines": {
+    "node": ">=24.19"
+  }
+}
