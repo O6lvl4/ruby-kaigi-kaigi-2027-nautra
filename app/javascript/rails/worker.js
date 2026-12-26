@@ -10,8 +10,8 @@ const IMAGE = `${import.meta.env.BASE_URL}nautra/`;
 const MEMORY_MIB = 512;
 // How many pieces of arm64 code Nautra has translated by the time Ruby, and then Rails, is up:
 // measured, and only used to show how far a start has come.
-const RUBY_UP = 7300;
-const RAILS_UP = 10500;
+const RUBY_UP = 5450;
+const RAILS_UP = 7590;
 const progress = message => postMessage({ type: 'progress', message });
 const part = (name, state, detail = {}) => postMessage({ type: 'part', part: name, state, ...detail });
 

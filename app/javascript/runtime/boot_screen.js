@@ -62,7 +62,8 @@ export const bootScreen = {
   part(news) {
     measure(news);
     shown.set(news.part, news);
-    frame ||= requestAnimationFrame(draw);
+    // Every drawing leaves layout behind for the browser to collect: ten a second are enough.
+    frame ||= setTimeout(draw, 100);
   },
 
   // Leaves the finished picture on the screen while it fades.
