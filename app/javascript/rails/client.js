@@ -12,8 +12,9 @@ export class RailsClient {
   #pending = new Map();
   #rendered = new Map();
 
-  constructor({ onProgress = () => {}, onCrash = () => {}, scriptName = '' } = {}) {
+  constructor({ onProgress = () => {}, onPart = () => {}, onCrash = () => {}, scriptName = '' } = {}) {
     this.onProgress = onProgress;
+    this.onPart = onPart;
     this.onCrash = onCrash;
     this.scriptName = scriptName;
     this.requestCount = 0;
@@ -51,7 +52,7 @@ export class RailsClient {
       const response = await this.request(path, accept);
       verify(response, path);
       this.#rendered.set(cacheKey(path, accept), response);
-      onRendered((index + 1) / requests.length);
+      onRendered(path, index + 1, requests.length);
     }
   }
 
@@ -83,7 +84,11 @@ export class RailsClient {
 
   #receive(data) {
     if (data.type === 'progress') {
-      this.onProgress(data.message, data.ratio);
+      this.onProgress(data.message);
+      return;
+    }
+    if (data.type === 'part') {
+      this.onPart(data);
       return;
     }
     const call = this.#pending.get(data.id);

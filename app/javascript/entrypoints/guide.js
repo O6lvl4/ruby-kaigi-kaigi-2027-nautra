@@ -37,9 +37,6 @@ window.guideApp = {
   request: (path, accept) => rails.request(path, accept)
 };
 
-// Starting Ruby + Rails fills the bar up to this point; rendering the pages fills the rest.
-const RUNTIME_SHARE = 0.85;
-
 function step(message) {
   checkpoint.record('booting', message);
   bootScreen.progress(stageLabel(message));
@@ -119,12 +116,12 @@ async function start() {
 
   const client = new RailsClient({
     scriptName: BASE_PATH.replace(/\/$/, ''),
-    onProgress: (message, ratio) => {
+    onProgress: message => {
       if (client !== rails) return;
       // The download reports every percent; record each stage only once.
       if (message !== checkpoint.step) step(message);
-      if (ratio !== undefined) bootScreen.setProgress(ratio * RUNTIME_SHARE);
     },
+    onPart: part => client === rails && bootScreen.part(part),
     onCrash: error => fail(client, error)
   });
   rails = client;
@@ -137,14 +134,16 @@ async function start() {
     await client.boot('guide');
     const pages = guidePages(client);
     step('Rails GET (each page) → controller → ActionView ERB');
-    bootScreen.progress('Rails の ERB ビューで各ページを生成しています…');
-    await client.prerender(renderRequests(pages), verify, done =>
-      bootScreen.setProgress(RUNTIME_SHARE + done * (1 - RUNTIME_SHARE))
+    bootScreen.progress('Rails の ERB ビューで各ページを生成しています');
+    await client.prerender(renderRequests(pages), verify, (path, done, total) =>
+      bootScreen.part({ part: 'pages', state: done === total ? 'done' : 'running', path, done, total })
     );
     if (client !== rails) return;
     client.release();
     window.guideApp.runtimeReleased = true;
     checkpoint.record('booting', 'Rails の生成完了。実行用メモリを解放しました');
+    await bootScreen.finished();
+    if (client !== rails) return;
     mountGuide(client, pages);
     clearTimeout(timeout);
     Object.assign(window.guideApp, { ready: true, renderer: RENDERER });

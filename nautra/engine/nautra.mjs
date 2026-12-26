@@ -137,7 +137,7 @@ const LOOP = new Uint8Array([
 
 // shelf: a directory of the guest's that outlives the run (see shelf.mjs). output: what the
 // guest writes, as it is, with the number it was written to; without it, write gets a terminal's text.
-export async function createLinux({ write = () => {}, output, shelf, layers, args, names = [], env: given = [], files: placed = [], connect, refused = () => {}, kernel = "kernel.wasm", memoryMiB = 64, translate = true, chain = tailCalls, publish = [], workdir }) {
+export async function createLinux({ write = () => {}, output, shelf, layers, args, names = [], env: given = [], files: placed = [], connect, refused = () => {}, kernel = "kernel.wasm", memoryMiB = 64, translate = true, chain = tailCalls, publish = [], workdir, translated = () => {} }) {
   const module = await WebAssembly.compileStreaming(fetch(kernel));
   const files = new Map([...layers, ...placed].map((l) => [l.name, l.data]));
   const kept = shelf ? createShelf({ ...shelf, memory: () => memory }) : null;
@@ -333,6 +333,7 @@ export async function createLinux({ write = () => {}, output, shelf, layers, arg
           jit.entries.set(`${space}:${pairs[p]}`, slot);
           jit.heads.get(slot).push(`${space}:${pairs[p]}`);
         }
+        translated(count, wasm.length);
         return BigInt(first);
       } catch (e) {
         translating = false;

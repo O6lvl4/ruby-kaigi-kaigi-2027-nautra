@@ -1,0 +1,350 @@
+/* The loading screen: what the page runs on, filling as it arrives and starts (runtime/launch_stack.js). */
+.launch {
+  --slab: min(250px, 21vw);
+  --pitch: calc(var(--slab) * 0.42);
+  min-height: 100vh;
+  min-height: 100dvh;
+  max-width: 1400px;
+  margin: auto;
+  padding: 28px 40px 40px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  transition: opacity 0.45s ease;
+}
+.launch[hidden] {
+  display: none;
+}
+.launch[data-state='leaving'] {
+  opacity: 0;
+}
+.launch-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+}
+.launch-brand b {
+  color: var(--ruby);
+}
+.launch-main {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 56px;
+  align-items: center;
+}
+.launch h1 {
+  margin: 0;
+  font-size: clamp(26px, 2.6vw, 38px);
+  line-height: 1.25;
+}
+.launch #boot-status {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 16px;
+}
+.launch #boot-status:before {
+  content: none;
+}
+.launch-figure {
+  margin: 28px 0 14px;
+  font-size: clamp(88px, 11vw, 168px);
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ruby);
+}
+.launch-figure small {
+  margin-left: 0.08em;
+  font-size: 0.32em;
+  letter-spacing: 0;
+}
+.launch-bar,
+.launch-phases {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.launch-bar i {
+  height: 6px;
+  overflow: hidden;
+  background: var(--line);
+}
+.launch-bar b {
+  display: block;
+  height: 100%;
+  background: var(--ruby);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.launch-phases {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+.launch-phases [data-state='running'] {
+  color: var(--ruby);
+  font-weight: 700;
+}
+.launch-phases [data-state='done'] {
+  color: var(--ink);
+}
+.launch-help {
+  max-width: 34em;
+  margin: 28px 0 0;
+}
+.launch-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.launch #boot-error {
+  margin: 20px 0 14px;
+  overflow-wrap: anywhere;
+}
+.launch button {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  background: var(--ruby);
+  color: #fff;
+}
+.launch pre {
+  overflow-x: auto;
+  font-size: 13px;
+}
+
+/* One slab a row; a row is lower than its slab, so that they stack. */
+.launch-stack {
+  margin: 0;
+  padding: calc(var(--slab) * 0.12) 0;
+  list-style: none;
+}
+.launch-stack li {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--slab) minmax(0, 1fr);
+  column-gap: 28px;
+  align-items: center;
+  height: var(--pitch);
+}
+.launch-stack svg {
+  width: var(--slab);
+  overflow: visible;
+  align-self: center;
+}
+.launch-stack .words {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  line-height: 1.45;
+}
+.launch-stack strong {
+  font-size: 17px;
+}
+.launch-stack .about {
+  grid-row: 2;
+  color: var(--muted);
+  font-size: 13px;
+}
+.launch-stack .figure {
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.launch-stack [data-state='running'] .figure,
+.launch-stack [data-state='failed'] .figure {
+  color: var(--ruby);
+  font-weight: 700;
+}
+.launch-stack [data-state='done'] .figure {
+  color: var(--ink);
+}
+
+.launch-stack [data-part='pages'] {
+  --top: #fffefa;
+  --left: #d9d3c4;
+  --right: #c7c0af;
+}
+.launch-stack [data-part='app'] {
+  --top: #fdf1ee;
+  --left: #b8475a;
+  --right: #a3293d;
+}
+.launch-stack [data-part='rails'] {
+  --top: #f7eef0;
+  --left: #e02a2b;
+  --right: #b80001;
+}
+.launch-stack [data-part='ruby'] {
+  --top: #fbe9e6;
+  --left: #d9534a;
+  --right: #b3261f;
+}
+.launch-stack [data-part='linux'] {
+  --top: #e6f0f5;
+  --left: #2a7299;
+  --right: #0d597f;
+}
+.launch-stack [data-part='nautra'] {
+  --top: #160f30;
+  --left: #654ff0;
+  --right: #3c1aa6;
+}
+.launch-stack .top {
+  fill: var(--top);
+}
+.launch-stack .left {
+  fill: var(--left);
+}
+.launch-stack .right {
+  fill: var(--right);
+}
+.launch-stack .ghost path {
+  fill: #efebe0;
+  stroke: #c9c6b8;
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+.launch-stack [data-state='done'] .ghost {
+  opacity: 0;
+}
+/* The page itself is outside the worker; everything under it is inside. */
+.launch-stack [data-part='app'] .words {
+  position: relative;
+  border-top: 2px solid var(--sea);
+}
+.launch-stack [data-part='app'] .words:before {
+  content: 'ここから下は Web Worker の中';
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  color: var(--sea);
+  font-size: 13px;
+  font-weight: 700;
+}
+.launch-stack .shade {
+  fill: #252a27;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+.launch-stack .solid {
+  opacity: 0.5;
+  transition: opacity 0.5s;
+}
+.launch-stack .edge {
+  fill: none;
+  stroke: #fff;
+  stroke-opacity: 0.45;
+  stroke-width: 1.5;
+}
+.launch-stack svg {
+  transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.launch-stack [data-state='running'] svg {
+  transform: translateY(-7px);
+}
+.launch-stack :is([data-state='running'], [data-state='done']) .solid {
+  opacity: 1;
+}
+.launch-stack :is([data-state='running'], [data-state='done']) .shade {
+  opacity: 0.12;
+}
+.launch-stack .diamond {
+  fill: none;
+  stroke: #a3293d;
+  stroke-width: 5;
+}
+.launch-stack .line {
+  stroke: #d8d8cc;
+}
+.launch-stack .mark {
+  fill: #a3293d;
+}
+.launch-stack .sheet {
+  fill: #ece7da;
+  transition: fill 0.3s;
+}
+.launch-stack .sheet.on {
+  fill: #a3293d;
+}
+.launch-stack .cell {
+  fill: #2c1f5e;
+  transition: fill 0.3s;
+}
+.launch-stack .cell.on {
+  fill: #c98cff;
+}
+@media (max-width: 900px) {
+  .launch {
+    --slab: min(230px, 38vw);
+    --pitch: calc(var(--slab) * 0.44);
+    padding: 20px 20px 32px;
+  }
+  .launch-main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+    align-content: start;
+    padding-top: 14px;
+  }
+  .launch-lead {
+    display: contents;
+  }
+  .launch-lead > * {
+    margin: 0;
+  }
+  .launch #boot-status {
+    margin-top: -14px;
+  }
+  .launch-phases {
+    margin-top: -12px;
+  }
+  .launch-help {
+    order: 1;
+  }
+  .launch-links {
+    order: 2;
+  }
+  .launch-figure {
+    margin: 0;
+    font-size: 72px;
+  }
+  .launch-stack li {
+    column-gap: 14px;
+  }
+  .launch-stack .words {
+    display: block;
+    padding-top: 6px;
+  }
+  .launch-stack .words > * {
+    display: block;
+  }
+  .launch-stack [data-part='app'] .words:before {
+    content: 'Web Worker ↓';
+  }
+  .launch-stack strong {
+    font-size: 15px;
+  }
+  .launch-stack .about {
+    display: none;
+  }
+  .launch-stack .figure {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .launch *,
+  .launch {
+    transition: none !important;
+  }
+}
