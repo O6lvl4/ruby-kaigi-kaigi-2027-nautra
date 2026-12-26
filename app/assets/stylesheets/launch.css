@@ -284,6 +284,25 @@
 .launch-stack .cell.on {
   fill: #c98cff;
 }
+/* Between a phone and a wide window a slab says its name and state only. */
+@media (max-width: 1180px) {
+  .launch-stack [data-part='app'] .words:before {
+    content: 'Web Worker ↓';
+  }
+
+  .launch-stack .about {
+    display: none;
+  }
+
+  .launch-stack strong {
+    font-size: 15px;
+  }
+
+  .launch-stack .figure {
+    font-size: 13px;
+  }
+}
+
 @media (max-width: 900px) {
   .launch {
     --slab: min(230px, 38vw);
