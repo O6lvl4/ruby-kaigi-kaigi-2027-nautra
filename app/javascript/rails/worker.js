@@ -3,6 +3,7 @@
 import { createLinux } from '../../../nautra/engine/nautra.mjs';
 import kernel from '../../../nautra/engine/kernel.wasm?url';
 import { exchange } from './http.js';
+import { layersOf } from './layers.js';
 
 const PORT = 3000;
 const IMAGE = `${import.meta.env.BASE_URL}nautra/`;
@@ -20,7 +21,7 @@ let log = '';
 
 async function fetchOk(url) {
   const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url} を取得できませんでした（${response.status}）`);
+  if (!response.ok) throw Object.assign(new Error(`${url} を取得できませんでした（${response.status}）`), { said: true });
   return response;
 }
 
@@ -49,12 +50,6 @@ async function fetchKernel(onBytes) {
   const { body } = await fetchOk(kernel);
   const wasm = await new Response(counted(body, onBytes)).arrayBuffer();
   return URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' }));
-}
-
-async function fetchLayer(file, onBytes) {
-  const { body } = await fetchOk(IMAGE + file);
-  const tar = counted(body, onBytes).pipeThrough(new DecompressionStream('gzip'));
-  return { name: file, data: new Uint8Array(await new Response(tar).arrayBuffer()) };
 }
 
 // Follows the start by what the guest does: its first translated code, and what Puma says.
@@ -103,9 +98,9 @@ async function boot() {
   for (const layer of image.layers) sizes[layer.part] = (sizes[layer.part] || 0) + layer.size;
   progress('Nautra と Linux イメージをダウンロードしています');
   const received = meter(sizes);
-  const [engine, ...layers] = await Promise.all([
+  const [engine, layers] = await Promise.all([
     fetchKernel(received('nautra')),
-    ...image.layers.map(({ file, part: name }) => fetchLayer(file, received(name)))
+    layersOf(image, file => fetchOk(IMAGE + file), received)
   ]);
   progress('Nautra で Linux を起動しています');
   part('nautra', 'running', { count: 0, share: 0 });
