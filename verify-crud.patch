@@ -1,0 +1,149 @@
+diff --git a/image/Dockerfile b/image/Dockerfile
+index 39ef9c5..ebdbd41 100644
+--- a/image/Dockerfile
++++ b/image/Dockerfile
+@@ -1,5 +1,5 @@
+ # A Rails application on the stock Ruby image: nothing here is built for WebAssembly.
+-FROM docker.io/library/ruby:3.4-alpine AS build
++FROM docker.io/library/ruby:4.1.0-alpine AS build
+ RUN apk add --no-cache build-base yaml-dev tzdata git
+ RUN gem install -N rails -v 8.1.4.1
+ COPY image/template.rb /template.rb
+@@ -12,7 +12,7 @@ RUN bin/rails db:migrate db:seed assets:precompile \
+   && bundle exec bootsnap precompile -j 1 --gemfile app/ lib/ config/ \
+   && rm -rf /usr/local/bundle/cache log/* tmp/pids
+ 
+-FROM docker.io/library/ruby:3.4-alpine
++FROM docker.io/library/ruby:4.1.0-alpine
+ RUN apk add --no-cache tzdata yaml
+ COPY --from=build /usr/local/bundle /usr/local/bundle
+ COPY --from=build /app /app
+diff --git a/image/app/app/controllers/talks_controller.rb b/image/app/app/controllers/talks_controller.rb
+index 1b89373..26bb1a5 100644
+--- a/image/app/app/controllers/talks_controller.rb
++++ b/image/app/app/controllers/talks_controller.rb
+@@ -3,9 +3,19 @@ class TalksController < ApplicationController
+ 
+   def index
+     @talks = Talk.order(:id)
++    response.set_header("X-Talk-Ids", @talks.map(&:id).join(","))
+   end
+ 
+-  def show; end
++  # Only for this verification run. set_talk has already read the saved row.
++  def show
++    response.set_header("X-Ruby-Version", RUBY_VERSION)
++    response.set_header("X-Ruby-Platform", RUBY_PLATFORM)
++    response.set_header("X-Rails-Version", Rails.version)
++    response.set_header("X-DB-Adapter", Talk.connection_pool.db_config.adapter)
++    ext = $LOADED_FEATURES.find { |path| File.basename(path) == "sqlite3_native.so" }
++    response.set_header("X-SQLite-Extension", File.basename(ext)) if ext
++    response.set_header("X-Talk-Id", @talk.id.to_s)
++  end
+ 
+   def new
+     @talk = Talk.new
+diff --git a/image/template.rb b/image/template.rb
+index bd99e27..be6ed04 100644
+--- a/image/template.rb
++++ b/image/template.rb
+@@ -1,6 +1,8 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # What `rails new` is told to add: a list of talks, and settings for an
+ # application served over plain HTTP on this machine.
++# Keep the application and generator on the same Rails release.
++gsub_file "Gemfile", /^gem ["']rails["'].*$/, 'gem "rails", "8.1.4.1"'
+ gem "bootsnap", require: false
+ inject_into_file "config/boot.rb", %(require "bootsnap/setup"\n), after: %(require "bundler/setup" # Set up gems listed in the Gemfile.\n)
+ 
+diff --git a/site.config.js b/site.config.js
+index 8a657c6..0aed67d 100644
+--- a/site.config.js
++++ b/site.config.js
+@@ -23,7 +23,7 @@ export default {
+     { id: 'screen', name: { en: 'Screen', ja: '画面', zh: '画面' }, about: { en: 'Clicks and forms reach Rails', ja: 'クリックもフォームも Rails に届く', zh: '点击和表单都会送达 Rails' }, colors: ['#ffffff', '#d5d0e2', '#c1bbd2'] },
+     { id: 'app', name: { en: 'Talks app + SQLite', ja: '発表一覧アプリ + SQLite', zh: '演讲列表 + SQLite' }, about: { en: 'Data is kept in an SQLite file', ja: 'データは SQLite のファイルに保存', zh: '数据保存在 SQLite 文件中' }, logos: [[icon(sqlite, '#003B57'), 25, 25, 50]], colors: ['#e8f3f9', '#1b6d94', '#0f4f70'] },
+     { id: 'rails', name: 'Rails 8.1 + Puma', about: { en: 'The gems; answers over HTTP', ja: 'gem 一式。HTTP で応答', zh: '全部 gem，通过 HTTP 响应' }, logos: [[rails, 6, 24, 52], [puma, 64, 34, 32]], colors: ['#f7eef0', '#e02a2b', '#b80001'] },
+-    { id: 'ruby', name: 'Ruby 3.4', about: { en: 'The official image, as it is', ja: '公式イメージのまま', zh: '官方镜像，未作改动' }, logos: [[icon(ruby, '#CC342D'), 24, 24, 52]], colors: ['#fbe9e6', '#d9534a', '#b3261f'] },
++    { id: 'ruby', name: 'Ruby 4.1.0', about: { en: 'The official image, as it is', ja: '公式イメージのまま', zh: '官方镜像，未作改动' }, logos: [[icon(ruby, '#CC342D'), 24, 24, 52]], colors: ['#fbe9e6', '#d9534a', '#b3261f'] },
+     { id: 'linux', name: 'Alpine Linux', about: { en: 'Its files for arm64', ja: 'arm64 用のファイル一式', zh: 'arm64 版的全部文件' }, logos: [[icon(alpine, '#0D597F'), 24, 24, 52]], colors: ['#e6f0f5', '#2a7299', '#0d597f'] },
+     { id: 'nautra', name: 'Nautra', about: { en: 'Translates arm64 code to Wasm', ja: 'arm64 の命令を Wasm に変換', zh: '把 arm64 指令转换为 Wasm' }, logos: [[nautra, 21, 21, 58]], colors: ['#160f30', '#654ff0', '#3c1aa6'] }
+   ]
+diff --git a/tests/browser.mjs b/tests/browser.mjs
+index 7c98d64..6557402 100644
+--- a/tests/browser.mjs
++++ b/tests/browser.mjs
+@@ -11,6 +11,43 @@ const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ||
+ const page = await browser.newPage({ viewport: { width: 1360, height: 800 }, locale: 'en-US' });
+ const errors = [];
+ const missing = [];
++const reads = [];
++const lists = [];
++const appRoot = new URL('app/', base).href;
++function recordRead(response) {
++  if (response.status() !== 200 || response.request().method() !== 'GET') return;
++  if (!response.url().startsWith(appRoot)) return;
++  const relativePath = response.url().slice(appRoot.length).split('?')[0];
++  if (relativePath === 'talks' && response.fromServiceWorker()) {
++    const ids = response.headers()['x-talk-ids'];
++    if (ids !== undefined) lists.push(ids.split(',').filter(Boolean));
++  }
++  const match = /^talks\/(\d+)\/?$/.exec(relativePath);
++  if (!match) return;
++  const h = response.headers();
++  reads.push({
++    viaWorker: response.fromServiceWorker(), id: match[1], row: h['x-talk-id'],
++    ruby: h['x-ruby-version'], platform: h['x-ruby-platform'], rails: h['x-rails-version'],
++    adapter: h['x-db-adapter'], extension: h['x-sqlite-extension']
++  });
++}
++function checkReads() {
++  console.log('Rails detail responses', JSON.stringify(reads));
++  assert.ok(reads.length >= 2, 'expected detail responses after both create and update');
++  console.log('Rails list IDs before create and after delete', JSON.stringify(lists));
++  assert.equal(reads.at(-1).id, reads[0].id, 'the update should read the same row');
++  assert.ok(lists.length >= 2, 'read the list before creating and after deleting');
++  assert.ok(!lists[0].includes(reads[0].id), 'the new ID was not a seed');
++  assert.ok(!lists.at(-1).includes(reads[0].id), 'the row was deleted');
++  assert.deepEqual(lists.at(-1), lists[0], 'the seed records remain');
++  for (const entry of reads) {
++    assert.deepEqual(entry, {
++      viaWorker: true, id: entry.id, row: entry.id, ruby: '4.1.0', platform: 'aarch64-linux-musl',
++      rails: '8.1.4.1', adapter: 'sqlite3', extension: 'sqlite3_native.so'
++    });
++  }
++}
++page.on('response', recordRead);
+ page.on('pageerror', error => harmless.test(error.message) || errors.push(error.message));
+ page.on('response', r => {
+   if (r.status() >= 400) missing.push(`${r.status()} ${r.url()}`);
+@@ -32,11 +69,17 @@ try {
+   const app = page.frameLocator('#app');
+   let last = Date.now();
+   const step = async (what, run) => {
++    const before = reads.length;
+     await run();
++    if (what === 'a talk is added' || what === 'it is edited') {
++      assert.ok(reads.length > before, 'a fresh detail GET for ' + what);
++      console.log('detail after ' + what, JSON.stringify(reads.at(-1)));
++    }
+     console.log(`ok ${what} (${((Date.now() - last) / 1000).toFixed(1)} s)`);
+     last = Date.now();
+   };
+   await scenario({ app, page, step, assert });
++  checkReads();
+   await shot('used');
+   await page.locator('#path').fill(speaks.path);
+   await page.locator('#path').press('Enter');
+diff --git a/tests/scenario.mjs b/tests/scenario.mjs
+index e4606d1..58f80f6 100644
+--- a/tests/scenario.mjs
++++ b/tests/scenario.mjs
+@@ -13,6 +13,7 @@ export default async ({ app, page, step, assert }) => {
+     await app.getByLabel('Minutes').fill('20');
+     await app.getByRole('button', { name: 'Save' }).click();
+     await app.getByText('The talk was added').waitFor();
++    await app.getByRole('heading', { name: 'Written in this tab', exact: true }).waitFor();
+   });
+   await step('it is edited', async () => {
+     await app.getByRole('link', { name: 'Edit' }).click();
